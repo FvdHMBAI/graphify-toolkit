@@ -4,7 +4,13 @@
 #        graphify-impact.sh --diff              # analyze all changed files from git
 set -uo pipefail
 
-DEPTH="${2:-2}"
+DEPTH=2
+while [[ $# -gt 1 ]]; do
+  case "${2:-}" in
+    --depth) DEPTH="${3:-2}"; shift 2 ;;
+    *) break ;;
+  esac
+done
 
 resolve_graph() {
   local filepath="$1"

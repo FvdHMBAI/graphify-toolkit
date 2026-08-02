@@ -45,8 +45,9 @@ fi
 for REPO in "${REPOS[@]}"; do
   [ ! -d "$REPO" ] && continue
   REPO_NAME=$(basename "$REPO")
+  REPO=$(cd "$REPO" && pwd)
 
-  cd "$REPO"
+  cd "$REPO" || continue
 
   MODE="full"
   FLAGS=""
