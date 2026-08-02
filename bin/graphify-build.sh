@@ -38,15 +38,17 @@ for REPO in "${REPOS[@]}"; do
   REPO_NAME=$(basename "$REPO")
   echo "=== Graphify: $REPO_NAME ==="
 
-  cd "$REPO" || continue
-  "$GRAPHIFY" . 2>&1 | tail -5
+  (
+    cd "$REPO" || exit 1
+    "$GRAPHIFY" . 2>&1 | tail -5
 
-  if [ -f "graphify-out/graph.json" ]; then
-    SIZE=$(du -sh graphify-out/graph.json | cut -f1)
-    echo "  OK: graph.json ($SIZE)"
-  else
-    echo "  ERROR: No graph.json generated"
-  fi
+    if [ -f "graphify-out/graph.json" ]; then
+      SIZE=$(du -sh graphify-out/graph.json | cut -f1)
+      echo "  OK: graph.json ($SIZE)"
+    else
+      echo "  ERROR: No graph.json generated"
+    fi
+  )
   echo ""
 done
 

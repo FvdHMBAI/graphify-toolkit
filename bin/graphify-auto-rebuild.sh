@@ -47,21 +47,23 @@ for REPO in "${REPOS[@]}"; do
   REPO_NAME=$(basename "$REPO")
   REPO=$(cd "$REPO" && pwd)
 
-  cd "$REPO" || continue
+  (
+    cd "$REPO" || exit 1
 
-  MODE="full"
-  FLAGS=""
-  if [ -f "graphify-out/graph.json" ]; then
-    MODE="incremental"
-    FLAGS="--update"
-  fi
+    MODE="full"
+    FLAGS=""
+    if [ -f "graphify-out/graph.json" ]; then
+      MODE="incremental"
+      FLAGS="--update"
+    fi
 
-  echo "$(date -Iseconds) START: $REPO_NAME ($MODE)" >> "$LOG"
+    echo "$(date -Iseconds) START: $REPO_NAME ($MODE)" >> "$LOG"
 
-  if "$GRAPHIFY" . $FLAGS >> "$LOG" 2>&1; then
-    SIZE=$(du -sh graphify-out/graph.json 2>/dev/null | cut -f1)
-    echo "$(date -Iseconds) OK: $REPO_NAME graph.json ($SIZE)" >> "$LOG"
-  else
-    echo "$(date -Iseconds) ERROR: $REPO_NAME graphify failed" >> "$LOG"
-  fi
+    if "$GRAPHIFY" . $FLAGS >> "$LOG" 2>&1; then
+      SIZE=$(du -sh graphify-out/graph.json 2>/dev/null | cut -f1)
+      echo "$(date -Iseconds) OK: $REPO_NAME graph.json ($SIZE)" >> "$LOG"
+    else
+      echo "$(date -Iseconds) ERROR: $REPO_NAME graphify failed" >> "$LOG"
+    fi
+  )
 done
