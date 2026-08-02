@@ -34,10 +34,11 @@ for REPO in "${REPOS[@]}"; do
     continue
   fi
 
+  REPO=$(cd "$REPO" && pwd)
   REPO_NAME=$(basename "$REPO")
   echo "=== Graphify: $REPO_NAME ==="
 
-  cd "$REPO"
+  cd "$REPO" || continue
   "$GRAPHIFY" . 2>&1 | tail -5
 
   if [ -f "graphify-out/graph.json" ]; then
