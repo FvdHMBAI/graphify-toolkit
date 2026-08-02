@@ -1,5 +1,7 @@
 <h1 align="center">Graphify Toolkit</h1>
 
+[![Part of AgentStack](https://img.shields.io/badge/Part%20of-AgentStack-blue?style=flat-square)](https://github.com/FvdHMBAI/agent-stack)
+
 <p align="center">
   <strong>Turn any codebase into a queryable knowledge graph.</strong><br>
   One command. Zero cloud dependencies. Works offline.
