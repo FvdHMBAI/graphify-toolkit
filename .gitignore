@@ -1,5 +1,7 @@
 graphify-out/
+system-graph/
 *.pyc
 __pycache__/
 .env
 node_modules/
+.last_build
