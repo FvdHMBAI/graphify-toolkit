@@ -5,12 +5,16 @@
 set -uo pipefail
 
 DEPTH=2
-while [[ $# -gt 1 ]]; do
-  case "${2:-}" in
-    --depth) DEPTH="${3:-2}"; shift 2 ;;
-    *) break ;;
+TARGET=""
+POSITIONAL=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --depth) DEPTH="${2:-2}"; shift 2 ;;
+    --diff) TARGET="--diff"; shift ;;
+    *) POSITIONAL+=("$1"); shift ;;
   esac
 done
+set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
 
 resolve_graph() {
   local filepath="$1"
@@ -113,7 +117,7 @@ if high_impact:
 PYEOF
 }
 
-if [ -n "${1:-}" ] && [ "$1" != "--diff" ]; then
+if [ -n "${1:-}" ] && [ "$TARGET" != "--diff" ]; then
   repo=$(resolve_graph "$1")
   if [ $? -ne 0 ]; then
     echo "No graphify graph found for $1"

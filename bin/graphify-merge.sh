@@ -18,23 +18,26 @@ if [ ${#REPOS[@]} -eq 0 ]; then
   fi
 fi
 
-REPO_ARGS=""
+VALID_REPOS=()
 for REPO in "${REPOS[@]}"; do
-  [ -f "$REPO/graphify-out/graph.json" ] && REPO_ARGS="$REPO_ARGS $REPO"
+  [ -f "$REPO/graphify-out/graph.json" ] && VALID_REPOS+=("$REPO")
 done
 
-if [ -z "$REPO_ARGS" ]; then
+if [ ${#VALID_REPOS[@]} -eq 0 ]; then
   echo "No repos with graphify-out/graph.json found"
   exit 1
 fi
 
+export _MERGE_REPOS
+_MERGE_REPOS=$(IFS=':'; echo "${VALID_REPOS[*]}")
+
 python3 << 'PYEOF'
-import json, sys, os
+import json, os
 from pathlib import Path
 from collections import defaultdict
 
-repos = sys.argv[1:] if len(sys.argv) > 1 else os.environ.get("GRAPHIFY_REPOS", "").split(":")
-repos = [r for r in repos if r and Path(r).joinpath("graphify-out/graph.json").exists()]
+repos = [r for r in os.environ.get("_MERGE_REPOS", "").split(":") if r]
+repos = [r for r in repos if Path(r).joinpath("graphify-out/graph.json").exists()]
 out_dir = os.environ.get("GRAPHIFY_SYSTEM_DIR", "./system-graph")
 
 all_nodes = []
