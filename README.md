@@ -1,141 +1,324 @@
 <h1 align="center">Graphify Toolkit</h1>
 
 <p align="center">
-  Multi-repo knowledge graph orchestration for codebases.<br>
-  Build, merge, query, and analyze impact across repositories.
+  <strong>Turn any codebase into a queryable knowledge graph.</strong><br>
+  One command. Zero cloud dependencies. Works offline.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License"></a>
+  <a href="https://github.com/FvdHMBAI/graphify-toolkit/actions"><img src="https://github.com/FvdHMBAI/graphify-toolkit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/FvdHMBAI/graphify-toolkit/stargazers"><img src="https://img.shields.io/github/stars/FvdHMBAI/graphify-toolkit?style=social" alt="GitHub Stars"></a>
 </p>
 
-## What it does
+---
 
-Graphify Toolkit extends [graphify](https://github.com/safishamsi/graphify) with scripts that work across multiple repositories:
+Graphify builds a JSON knowledge graph from your source code, documentation, and project structure. Query it from your terminal — find dependencies, trace impact, discover architectural bottlenecks.
 
-| Script | Purpose |
-|--------|---------|
-| `graphify-build.sh` | Build knowledge graphs for one or many repos |
-| `graphify-merge.sh` | Merge per-repo graphs into one system-wide graph with cross-repo edge detection |
-| `graphify-query-all.sh` | Query across all repos at once |
-| `graphify-impact.sh` | Show blast radius of a file change (affected nodes, depth control) |
-| `graphify-auto-rebuild.sh` | Incremental rebuild via cron or post-push, with lockfile protection |
+**No SaaS account. No API keys. Just `bash`, `jq`, and `python3`.**
 
-## Quick start
+## Quick Start
 
 ```bash
-# Install graphify first
-pip install graphifyy
-# or: uv tool install graphifyy
-
-# Clone the toolkit
+# Install
 git clone https://github.com/FvdHMBAI/graphify-toolkit.git
-cd graphify-toolkit
-chmod +x bin/*.sh
+cd graphify-toolkit && bash install.sh
 
-# Set your repos (colon-separated)
-export GRAPHIFY_REPOS="/path/to/repo-a:/path/to/repo-b"
+# Build a graph
+graphify-core.sh /path/to/your/project
 
-# Build graphs for all repos + merge into system graph
-bin/graphify-build.sh
-
-# Query across everything
-bin/graphify-query-all.sh "Which modules handle authentication?"
-
-# Check impact before changing a file
-bin/graphify-impact.sh src/auth/login.ts
-bin/graphify-impact.sh --diff   # analyze all uncommitted changes
+# Query it
+graphify-query.sh search "auth"
+graphify-query.sh impact "src/auth/middleware.ts"
+graphify-query.sh path "login" "database"
+graphify-query.sh god-nodes --top 10
 ```
 
-## Impact analysis
+**Three commands from zero to a fully queryable knowledge graph.**
+
+## What It Does
+
+Graphify extracts nodes (files, functions, classes, tables, headings) and edges (imports, exports, contains, depends_on) from your codebase:
+
+```
+your-project/
+  src/auth/middleware.ts    →  [file] middleware.ts
+    export authMiddleware   →    [function] authMiddleware()
+    import verifyToken      →    [edge] imports → jwt.ts
+  src/utils/jwt.ts          →  [file] jwt.ts
+    export verifyToken      →    [function] verifyToken()
+```
+
+Output: `graphify-out/graph.json` — a portable JSON file you can query, merge, visualize, or feed into any tool.
+
+## Supported Languages
+
+| Language | Extraction |
+|----------|-----------|
+| TypeScript / JavaScript | imports, exports, require() |
+| Python | import/from, def/class |
+| Go | imports, exported functions |
+| Bash | source/. commands, function definitions |
+| SQL | CREATE TABLE, FROM/JOIN references |
+| Markdown | links, headings |
+| YAML / JSON / TOML | structure |
+| Dockerfile / Terraform | structure |
+
+## Query Commands
+
+### Search
+
+Find nodes matching a term:
+
+```
+$ graphify-query.sh search "auth"
+
+Found 6 nodes matching 'auth':
+
+  [file        ] middleware.ts                             src/auth/middleware.ts
+  [function    ] authMiddleware()                          src/auth/middleware.ts
+  [function    ] requireAdmin()                            src/auth/middleware.ts
+  [class       ] AuthContext                               src/auth/middleware.ts
+  [directory   ] auth                                      src/auth
+```
+
+### Impact Analysis
 
 The killer feature. Before you touch a file, see what breaks:
 
 ```
-$ bin/graphify-impact.sh src/auth/middleware.ts
+$ graphify-query.sh impact "middleware.ts"
 
-  File: src/auth/middleware.ts
-  Direct nodes: 3
-  Affected nodes (depth 2): 47
-    [function] validateToken, refreshSession, checkPermissions
-    [api-route] /api/users, /api/admin, /api/bookings
-      ... and 12 more
-    [component] LoginForm, ProtectedRoute, AdminPanel
-      ... and 8 more
-  WARNING: HIGH IMPACT — 47 affected nodes!
+  File: middleware.ts
+  Direct nodes: 4
+  Affected (depth 2): 16
+    [directory] api, docs, utils, auth
+    [file] jwt.ts, users.ts, architecture.md
+    [function] createToken(), verifyToken(), listUsers(), createUser(), getUserById()
+    [heading] Security, Data flow, Architecture, Overview
+
+  WARNING: HIGH IMPACT — 16 affected nodes!
 ```
 
-Use `--diff` to analyze all files changed in your working tree at once.
+Or check all uncommitted changes at once:
 
-## Cross-repo merge
+```bash
+graphify-query.sh impact --diff
+```
 
-`graphify-merge.sh` detects cross-repo links automatically by matching shared function signatures. If `AuthService.validateToken()` exists in both your API and your frontend, the merge creates a `shares_implementation` edge between them.
+### Shortest Path
 
-This reveals architectural dependencies no single-repo analysis can surface.
+Trace how two concepts are connected:
 
-The merged graph lives at `$GRAPHIFY_SYSTEM_DIR/graph.json` (default: `./system-graph/graph.json`).
+```
+$ graphify-query.sh path "middleware" "jwt"
 
-## Claude Code skill
+Path from 'middleware.ts' to 'jwt.ts' (2 hops):
 
-Graphify Toolkit includes a drop-in Claude Code skill for interactive graph exploration:
+     middleware.ts                              (file)
+  -> authMiddleware()                           (function) [exports]
+  -> jwt.ts                                     (file) [imports]
+```
+
+### God Nodes
+
+Find the most connected modules — your architectural bottlenecks:
+
+```
+$ graphify-query.sh god-nodes --top 5
+
+=== Top 5 most connected nodes ===
+
+    8 connections  [file      ]  middleware.ts            src/auth/middleware.ts
+    6 connections  [file      ]  users.ts                src/api/users.ts
+    5 connections  [file      ]  jwt.ts                  src/utils/jwt.ts
+```
+
+### Statistics
+
+```
+$ graphify-query.sh stats
+
+=== Graph Statistics ===
+
+  Nodes:       22
+  Edges:       23
+  Communities: 1
+
+  Node types:
+    function                 8
+    file                     5
+    directory                4
+
+  Edge types:
+    exports                 13
+    contains                 5
+    imports                  5
+```
+
+## Multi-Repo Support
+
+Build graphs across multiple repositories and merge them into one system-wide graph:
+
+```bash
+# Set your repos
+export GRAPHIFY_REPOS="/path/to/api:/path/to/frontend:/path/to/shared-lib"
+
+# Build all + merge
+graphify-build.sh
+
+# Query across everything
+graphify-query-all.sh "Which services call the payment API?"
+```
+
+The merge engine detects when two repos share function signatures (e.g., an API client calling an API server) and creates `shares_implementation` edges automatically — revealing architectural dependencies no single-repo analysis can surface.
+
+## CI/CD Integration
+
+### Pre-Commit Impact Gate
+
+Block commits that affect too many nodes:
+
+```bash
+cp examples/ci-integration.sh .git/hooks/pre-commit
+export GRAPHIFY_IMPACT_THRESHOLD=15
+```
+
+### Incremental Builds
+
+Only re-extract changed files (uses git diff internally):
+
+```bash
+graphify-core.sh /path/to/project --update
+```
+
+### Nightly Cron
+
+```cron
+0 4 * * * graphify-build.sh /path/to/repo1 /path/to/repo2 >> /var/log/graphify.log 2>&1
+```
+
+### GitHub Actions
+
+```yaml
+- name: Build knowledge graph
+  run: |
+    sudo apt-get install -y jq
+    ./graphify-toolkit/core/graphify-core.sh .
+    ./graphify-toolkit/core/graphify-query.sh stats
+```
+
+## Claude Code Skill
+
+Graphify Toolkit includes a drop-in [Claude Code](https://docs.anthropic.com/en/docs/claude-code) skill for interactive graph exploration:
 
 ```bash
 # Install the skill
 cp -r skill/* ~/.claude/skills/graphify/
 
 # Then in Claude Code:
-/graphify                          # build graph for current directory
-/graphify query "How does auth work?"   # query the graph
-/graphify path "AuthModule" "Database"  # shortest path
-/graphify explain "PaymentService"      # explain a node
+/graphify                              # build graph for current directory
+/graphify query "How does auth work?"  # query the graph
+/graphify path "AuthModule" "Database" # shortest path
 ```
 
-The skill handles code, docs, PDFs, images, and videos. It uses AST extraction for code (free, no API key) and optional Gemini for semantic enrichment of documents.
+## Architecture
 
-## CI/CD integration
-
-### Cron (nightly rebuild)
-
-```cron
-0 4 * * * GRAPHIFY_REPOS=/path/a:/path/b /opt/graphify-toolkit/bin/graphify-build.sh >> /var/log/graphify.log 2>&1
+```
+graphify-toolkit/
+  core/
+    graphify-core.sh         # Graph builder: code → graph.json (standalone)
+    graphify-query.sh        # Query engine: search, path, impact, stats, god-nodes
+  bin/
+    graphify-build.sh        # Multi-repo build orchestrator
+    graphify-merge.sh        # Cross-repo graph merger (auto cross-links)
+    graphify-impact.sh       # Standalone impact analysis
+    graphify-query-all.sh    # Cross-repo query
+    graphify-auto-rebuild.sh # Incremental rebuild (cron/hook)
+  examples/
+    sample-project/          # Working example with TS + Markdown
+    output/                  # Example graph.json
+    ci-integration.sh        # Pre-commit hook example
+  tests/
+    test-graphify.sh         # Test suite (31 tests)
+  skill/
+    SKILL.md                 # Claude Code skill integration
 ```
 
-### Git post-commit hook
+## Graph Format
+
+```json
+{
+  "nodes": [
+    {
+      "id": "src_auth_middleware_ts",
+      "label": "middleware.ts",
+      "type": "file",
+      "file_type": "typescript",
+      "source_file": "src/auth/middleware.ts",
+      "metadata": { "language": "typescript", "lines": 18, "kind": "file" },
+      "community": "0"
+    }
+  ],
+  "links": [
+    {
+      "source": "src_auth_middleware_ts",
+      "target": "src_utils_jwt_ts",
+      "relation": "imports",
+      "confidence": "EXTRACTED",
+      "weight": 1.0
+    }
+  ],
+  "stats": { "total_nodes": 22, "total_edges": 23, "communities": 1 }
+}
+```
+
+Compatible with D3.js, Gephi, Neo4j, Obsidian Canvas, or any tool that reads JSON graphs.
+
+## How It Compares
+
+| Feature | Graphify Toolkit | Sourcegraph | GitHub Code Search | grep |
+|---------|-----------------|-------------|-------------------|------|
+| Self-hosted | Yes | Enterprise only | No | Yes |
+| Dependencies | bash + jq + python3 | Docker + infra | N/A | None |
+| Knowledge graph | Full (nodes + edges + communities) | Code Intel (limited) | No | No |
+| Impact analysis | Depth-configurable, pre-commit gate | Limited | No | No |
+| Multi-repo merge | Auto cross-repo edge detection | Yes | Yes | Manual |
+| Offline | Yes | No | No | Yes |
+| Cost | Free | $$$ | Free (limited) | Free |
+| Setup time | 30 seconds | Hours | N/A | N/A |
+
+## Optional: Semantic Enrichment
+
+The standalone core uses pure AST extraction (free, no API key). For richer semantic analysis, install the [graphify](https://github.com/safishamsi/graphify) Python package:
 
 ```bash
-#!/bin/bash
-graphify-auto-rebuild.sh "$(git rev-parse --show-toplevel)" &
+pip install graphifyy
+export GEMINI_API_KEY="..."  # optional: enables semantic extraction
+graphify-build.sh /path/to/project  # uses graphify if available, falls back to core
 ```
 
-### GitHub Actions
-
-```yaml
-- name: Update knowledge graph
-  run: |
-    pip install graphifyy
-    ./graphify-toolkit/bin/graphify-auto-rebuild.sh .
-```
-
-## Environment
+## Environment Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GRAPHIFY_REPOS` | *(none)* | Colon-separated list of repo paths |
-| `GRAPHIFY_BIN` | `graphify` | Path to graphify binary |
-| `GRAPHIFY_SYSTEM_DIR` | `./system-graph` | Output dir for merged system graph |
-| `GRAPHIFY_LOG` | `/var/log/graphify-auto-rebuild.log` | Log file for auto-rebuild |
-| `GEMINI_API_KEY` | *(none)* | API key for semantic extraction (optional) |
+| `GRAPHIFY_GRAPH` | Auto-detected | Path to graph.json for queries |
+| `GRAPHIFY_PROJECT` | Current directory | Project root |
+| `GRAPHIFY_REPOS` | — | Colon-separated repo paths for multi-repo |
+| `GRAPHIFY_SYSTEM_DIR` | `./system-graph` | Merged graph output directory |
+| `GRAPHIFY_IMPACT_THRESHOLD` | 20 | Impact warning threshold |
+| `GEMINI_API_KEY` | — | Optional: semantic extraction via Gemini |
 
 ## Requirements
 
-- Bash 4+, Python 3.8+
-- [graphify](https://github.com/safishamsi/graphify) installed and on PATH
+- Bash 4+
+- `jq`
+- Python 3.8+ (stdlib only, no pip packages)
 - Linux or macOS
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE)
 
 ---
 
