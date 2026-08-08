@@ -1,5 +1,7 @@
 <h1 align="center">Graphify Toolkit</h1>
 
+[![Part of AgentStack](https://img.shields.io/badge/Part%20of-AgentStack-blue?style=flat-square)](https://github.com/FvdHMBAI/agent-stack)
+
 <p align="center">
   <strong>Turn any codebase into a queryable knowledge graph.</strong><br>
   One command. Zero cloud dependencies. Works offline.
@@ -325,4 +327,8 @@ graphify-build.sh /path/to/project  # uses graphify if available, falls back to 
 <p align="center">
   Built by <a href="https://promptandbuild.de">Prompt & Build</a>.<br>
   Used in production to orchestrate knowledge graphs across 7 repositories and 15+ applications.
+</p>
+
+<p align="center">
+  If Graphify Toolkit helps you understand your codebase, consider giving it a <a href="https://github.com/FvdHMBAI/graphify-toolkit">star</a>. It helps others find it.
 </p>
