@@ -15,6 +15,12 @@
 
 ---
 
+<p align="center">
+  <img src="demo/demo.gif" alt="Graphify Toolkit Demo" width="700">
+</p>
+
+---
+
 Graphify builds a JSON knowledge graph from your source code, documentation, and project structure. Query it from your terminal — find dependencies, trace impact, discover architectural bottlenecks.
 
 **No SaaS account. No API keys. Just `bash`, `jq`, and `python3`.**
