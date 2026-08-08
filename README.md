@@ -13,6 +13,14 @@
   <a href="https://github.com/FvdHMBAI/graphify-toolkit/stargazers"><img src="https://img.shields.io/github/stars/FvdHMBAI/graphify-toolkit?style=social" alt="GitHub Stars"></a>
 </p>
 
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#use-cases">Use Cases</a> ·
+  <a href="#query-commands">Query Commands</a> ·
+  <a href="#how-it-compares">Comparison</a> ·
+  <a href="#agentstack-ecosystem">Ecosystem</a>
+</p>
+
 ---
 
 <p align="center">
@@ -21,9 +29,51 @@
 
 ---
 
-Graphify builds a JSON knowledge graph from your source code, documentation, and project structure. Query it from your terminal — find dependencies, trace impact, discover architectural bottlenecks.
+## The Story
+
+Before Graphify, "What depends on this file?" meant 20 minutes of grepping through imports, tracing function calls, and hoping you found everything. One missed dependency and the deploy breaks at midnight.
+
+Now it is one command and a JSON response.
+
+We run Graphify across 5 repositories with 17,000+ documentation files, merged into a single system-wide knowledge graph with 3,472 queryable chunks. When an agent wants to change `middleware.ts`, it checks the blast radius first. 16 affected nodes? The commit hook warns before a human ever has to.
 
 **No SaaS account. No API keys. Just `bash`, `jq`, and `python3`.**
+
+```
+    ┌──────────────────────────────────────────────────────────────┐
+    │                    YOUR CODEBASE                             │
+    │                                                              │
+    │   auth/                  api/                  utils/        │
+    │   ├── middleware.ts       ├── users.ts          ├── jwt.ts   │
+    │   └── context.ts         └── cron/health.ts    └── db.ts    │
+    └──────────────┬───────────────────────────────────────────────┘
+                   │  graphify-core.sh
+                   ▼
+    ┌──────────────────────────────────────────────────────────────┐
+    │                    KNOWLEDGE GRAPH                           │
+    │                                                              │
+    │   [middleware.ts] ──imports──▶ [jwt.ts]                      │
+    │        │                         │                           │
+    │     exports                   exports                       │
+    │        │                         │                           │
+    │   [authMiddleware()] ◀─calls─ [verifyToken()]               │
+    │        │                                                     │
+    │     imports                                                  │
+    │        ▼                                                     │
+    │   [users.ts] ──imports──▶ [db.ts]                           │
+    │                                                              │
+    │   22 nodes · 23 edges · 8 languages · queryable in ms       │
+    └──────────────────────────────────────────────────────────────┘
+                   │  graphify-query.sh
+                   ▼
+    ┌──────────────────────────────────────────────────────────────┐
+    │  $ graphify impact "middleware.ts"                           │
+    │                                                              │
+    │  Direct nodes: 4                                             │
+    │  Affected (depth 2): 16                                      │
+    │  WARNING: HIGH IMPACT                                        │
+    └──────────────────────────────────────────────────────────────┘
+```
 
 ## Quick Start
 
@@ -44,6 +94,38 @@ graphify-query.sh god-nodes --top 10
 
 **Three commands from zero to a fully queryable knowledge graph.**
 
+## Use Cases
+
+### Impact Analysis
+
+Before touching a file, see what breaks. Graphify walks the dependency tree to a configurable depth and reports every affected node. Hook it into `pre-commit` and your team sees blast radius before code review.
+
+### Dependency Tracking
+
+Find every file that imports a module, every function that calls another, every table that a query touches. No more "I thought nobody used that function."
+
+### Architecture Discovery
+
+Run `god-nodes` to surface the most connected modules in your codebase. These are your architectural bottlenecks, the files where a small change causes a large ripple. Refactor them first.
+
+### Cross-Repo Queries
+
+Merge graphs from multiple repositories into one system graph. Ask "Which services call the payment API?" and get answers that span your entire stack, not just one repo.
+
+---
+
+## Numbers from Production
+
+| Metric | Value |
+|--------|-------|
+| Repositories merged | 5 |
+| Vault files indexed | 17,169 |
+| RAG chunks queryable | 3,472 |
+| Languages supported | 8 |
+| Setup time | 30 seconds |
+
+---
+
 ## What It Does
 
 Graphify extracts nodes (files, functions, classes, tables, headings) and edges (imports, exports, contains, depends_on) from your codebase:
@@ -57,7 +139,7 @@ your-project/
     export verifyToken      →    [function] verifyToken()
 ```
 
-Output: `graphify-out/graph.json` — a portable JSON file you can query, merge, visualize, or feed into any tool.
+Output: `graphify-out/graph.json`, a portable JSON file you can query, merge, visualize, or feed into any tool.
 
 ## Supported Languages
 
@@ -130,7 +212,7 @@ Path from 'middleware.ts' to 'jwt.ts' (2 hops):
 
 ### God Nodes
 
-Find the most connected modules — your architectural bottlenecks:
+Find the most connected modules, your architectural bottlenecks:
 
 ```
 $ graphify-query.sh god-nodes --top 5
@@ -179,7 +261,7 @@ graphify-build.sh
 graphify-query-all.sh "Which services call the payment API?"
 ```
 
-The merge engine detects when two repos share function signatures (e.g., an API client calling an API server) and creates `shares_implementation` edges automatically — revealing architectural dependencies no single-repo analysis can surface.
+The merge engine detects when two repos share function signatures (e.g., an API client calling an API server) and creates `shares_implementation` edges automatically, revealing architectural dependencies no single-repo analysis can surface.
 
 ## CI/CD Integration
 
@@ -230,12 +312,25 @@ cp -r skill/* ~/.claude/skills/graphify/
 /graphify path "AuthModule" "Database" # shortest path
 ```
 
+## How It Compares
+
+| Feature | Graphify Toolkit | Sourcegraph | GitHub Code Search | grep |
+|---------|-----------------|-------------|-------------------|------|
+| Self-hosted | Yes | Enterprise only | No | Yes |
+| Dependencies | bash + jq + python3 | Docker + infra | N/A | None |
+| Knowledge graph | Full (nodes + edges + communities) | Code Intel (limited) | No | No |
+| Impact analysis | Depth-configurable, pre-commit gate | Limited | No | No |
+| Multi-repo merge | Auto cross-repo edge detection | Yes | Yes | Manual |
+| Offline | Yes | No | No | Yes |
+| Cost | Free | $$$ | Free (limited) | Free |
+| Setup time | 30 seconds | Hours | N/A | N/A |
+
 ## Architecture
 
 ```
 graphify-toolkit/
   core/
-    graphify-core.sh         # Graph builder: code → graph.json (standalone)
+    graphify-core.sh         # Graph builder: code -> graph.json (standalone)
     graphify-query.sh        # Query engine: search, path, impact, stats, god-nodes
   bin/
     graphify-build.sh        # Multi-repo build orchestrator
@@ -283,19 +378,6 @@ graphify-toolkit/
 
 Compatible with D3.js, Gephi, Neo4j, Obsidian Canvas, or any tool that reads JSON graphs.
 
-## How It Compares
-
-| Feature | Graphify Toolkit | Sourcegraph | GitHub Code Search | grep |
-|---------|-----------------|-------------|-------------------|------|
-| Self-hosted | Yes | Enterprise only | No | Yes |
-| Dependencies | bash + jq + python3 | Docker + infra | N/A | None |
-| Knowledge graph | Full (nodes + edges + communities) | Code Intel (limited) | No | No |
-| Impact analysis | Depth-configurable, pre-commit gate | Limited | No | No |
-| Multi-repo merge | Auto cross-repo edge detection | Yes | Yes | Manual |
-| Offline | Yes | No | No | Yes |
-| Cost | Free | $$$ | Free (limited) | Free |
-| Setup time | 30 seconds | Hours | N/A | N/A |
-
 ## Optional: Semantic Enrichment
 
 The standalone core uses pure AST extraction (free, no API key). For richer semantic analysis, install the [graphify](https://github.com/safishamsi/graphify) Python package:
@@ -312,10 +394,10 @@ graphify-build.sh /path/to/project  # uses graphify if available, falls back to 
 |----------|---------|-------------|
 | `GRAPHIFY_GRAPH` | Auto-detected | Path to graph.json for queries |
 | `GRAPHIFY_PROJECT` | Current directory | Project root |
-| `GRAPHIFY_REPOS` | — | Colon-separated repo paths for multi-repo |
+| `GRAPHIFY_REPOS` | | Colon-separated repo paths for multi-repo |
 | `GRAPHIFY_SYSTEM_DIR` | `./system-graph` | Merged graph output directory |
 | `GRAPHIFY_IMPACT_THRESHOLD` | 20 | Impact warning threshold |
-| `GEMINI_API_KEY` | — | Optional: semantic extraction via Gemini |
+| `GEMINI_API_KEY` | | Optional: semantic extraction via Gemini |
 
 ## Requirements
 
@@ -324,9 +406,21 @@ graphify-build.sh /path/to/project  # uses graphify if available, falls back to 
 - Python 3.8+ (stdlib only, no pip packages)
 - Linux or macOS
 
-## Part of AgentStack
+---
 
-This tool is free and always will be. For teams that need the full governance stack (GuardRail Pro + Compliance Shield + priority support), see [AgentStack Pro](https://github.com/FvdHMBAI/agent-stack/blob/main/BUNDLE.md) (EUR 79/dev/month).
+## AgentStack Ecosystem
+
+Graphify Toolkit is part of [AgentStack](https://github.com/FvdHMBAI/agent-stack), five open-source tools for running AI agents in production:
+
+| Tool | What it does |
+|------|-------------|
+| [GuardRail](https://github.com/FvdHMBAI/guardrail) | Pre-execution security guards. 172 rules, 96% enforcement. |
+| [Model Router](https://github.com/FvdHMBAI/model-router) | Shell-native LLM routing. One config, every model. |
+| [NightShift](https://github.com/FvdHMBAI/nightshift) | Overnight code improvement. Fixes lint, types, security while you sleep. |
+| **Graphify Toolkit** | Codebase to knowledge graph. You are here. |
+| [Autonomie OS](https://github.com/FvdHMBAI/autonomie-os) | Self-improving agent framework. Learns from every session. |
+
+**Want to learn the principles behind these tools?** The free [KI-Governance course](https://lernen.promptandbuild.de) covers Guards, Routing, Automation, and Autonomy in 18 hands-on lessons.
 
 ## License
 
@@ -336,7 +430,7 @@ This tool is free and always will be. For teams that need the full governance st
 
 <p align="center">
   Built by <a href="https://promptandbuild.de">Prompt & Build</a>.<br>
-  Used in production to orchestrate knowledge graphs across 7 repositories and 15+ applications.
+  Used in production: 5 repositories, 3,472 RAG chunks, system-wide graph rebuilt nightly.
 </p>
 
 <p align="center">
