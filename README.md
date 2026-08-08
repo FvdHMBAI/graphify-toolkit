@@ -21,9 +21,11 @@
 
 ---
 
-Graphify builds a JSON knowledge graph from your source code, documentation, and project structure. Query it from your terminal — find dependencies, trace impact, discover architectural bottlenecks.
+I needed to know: if I change this one function, what breaks?
 
-**No SaaS account. No API keys. Just `bash`, `jq`, and `python3`.**
+`grep` found 3 references. Graphify found 47 -- across 5 repos.
+
+That was the moment I stopped guessing about my codebase and started querying it. One shell command turns your source code into a JSON knowledge graph. No SaaS account. No API keys. Just `bash`, `jq`, and `python3`. Every dependency you already have.
 
 ## Quick Start
 
@@ -57,7 +59,7 @@ your-project/
     export verifyToken      →    [function] verifyToken()
 ```
 
-Output: `graphify-out/graph.json` — a portable JSON file you can query, merge, visualize, or feed into any tool.
+Output: `graphify-out/graph.json` -- a portable JSON file you can query, merge, visualize, or feed into any tool.
 
 ## Supported Languages
 
@@ -130,7 +132,7 @@ Path from 'middleware.ts' to 'jwt.ts' (2 hops):
 
 ### God Nodes
 
-Find the most connected modules — your architectural bottlenecks:
+Find the most connected modules -- your architectural bottlenecks:
 
 ```
 $ graphify-query.sh god-nodes --top 5
@@ -179,7 +181,18 @@ graphify-build.sh
 graphify-query-all.sh "Which services call the payment API?"
 ```
 
-The merge engine detects when two repos share function signatures (e.g., an API client calling an API server) and creates `shares_implementation` edges automatically — revealing architectural dependencies no single-repo analysis can surface.
+The merge engine detects when two repos share function signatures (e.g., an API client calling an API server) and creates `shares_implementation` edges automatically -- revealing architectural dependencies no single-repo analysis can surface.
+
+## In Production
+
+This is not a side project. Graphify runs 24/7 in a production infrastructure managing 15+ applications:
+
+- **System graph merges 5 repositories** into a single queryable knowledge graph. Auth service, community platform, booking system, admin tools, monitoring -- all connected, all traversable.
+- **Daily rebuild at 04:00 via cron.** Every morning, the graph reflects last night's commits. No manual intervention.
+- **MCP server integration.** Every AI agent in the stack -- Claude Code, Gemini, custom automation -- queries the same graph via Model Context Protocol. Ask any agent "what depends on the auth middleware?" and it answers from the graph, not from guessing.
+- **Impact analysis as a pre-commit gate.** A hook catches commits with >20 affected nodes before they ship. Developers see the blast radius before the code leaves their machine.
+
+When you manage a codebase across multiple repos, multiple teams, and multiple AI agents, `grep` stops being enough. Graphify is how we made the architecture queryable.
 
 ## CI/CD Integration
 
@@ -312,10 +325,10 @@ graphify-build.sh /path/to/project  # uses graphify if available, falls back to 
 |----------|---------|-------------|
 | `GRAPHIFY_GRAPH` | Auto-detected | Path to graph.json for queries |
 | `GRAPHIFY_PROJECT` | Current directory | Project root |
-| `GRAPHIFY_REPOS` | — | Colon-separated repo paths for multi-repo |
+| `GRAPHIFY_REPOS` | -- | Colon-separated repo paths for multi-repo |
 | `GRAPHIFY_SYSTEM_DIR` | `./system-graph` | Merged graph output directory |
 | `GRAPHIFY_IMPACT_THRESHOLD` | 20 | Impact warning threshold |
-| `GEMINI_API_KEY` | — | Optional: semantic extraction via Gemini |
+| `GEMINI_API_KEY` | -- | Optional: semantic extraction via Gemini |
 
 ## Requirements
 
@@ -324,9 +337,27 @@ graphify-build.sh /path/to/project  # uses graphify if available, falls back to 
 - Python 3.8+ (stdlib only, no pip packages)
 - Linux or macOS
 
-## Part of AgentStack
+## Part of the AgentStack Ecosystem
 
-This tool is free and always will be. For teams that need the full governance stack (GuardRail Pro + Compliance Shield + priority support), see [AgentStack Pro](https://github.com/FvdHMBAI/agent-stack/blob/main/BUNDLE.md) (EUR 79/dev/month).
+Graphify is one piece of a larger open-source stack for building autonomous, governed AI systems:
+
+| Tool | What it does |
+|------|-------------|
+| **[GuardRail](https://github.com/FvdHMBAI/guardrail)** | Pre-commit hooks and runtime gates that enforce code quality, security, and compliance rules before AI-generated code ships |
+| **[Model Router](https://github.com/FvdHMBAI/model-router)** | Intelligent model selection -- routes prompts to the right LLM based on task complexity, cost tier, and capability requirements |
+| **[Night Shift](https://github.com/FvdHMBAI/nightshift)** | Autonomous overnight agent orchestration -- queues tasks, runs them while you sleep, reports results in the morning |
+| **[Autonomie-OS](https://github.com/FvdHMBAI/autonomie-os)** | The operating system that ties it all together -- agent lifecycle, memory, permissions, and governance in one framework |
+
+Each tool works standalone. Together, they form **AgentStack** -- infrastructure for teams that run AI agents in production, not just in demos.
+
+For teams that need the full governance stack (GuardRail Pro + Compliance Shield + priority support), see [AgentStack Pro](https://github.com/FvdHMBAI/agent-stack/blob/main/BUNDLE.md) (EUR 79/dev/month).
+
+## Built by
+
+**Frederik von der Heyden** -- Solo-Founder building AI-native infrastructure for the German golf industry and beyond. Graphify started as a personal tool to keep a growing multi-repo architecture under control. Now it runs in production every day, queried by humans and AI agents alike.
+
+- Learn about KI-Governance: [lernen.promptandbuild.de](https://lernen.promptandbuild.de)
+- Newsletter: [promptandbuild.de](https://promptandbuild.de)
 
 ## License
 
@@ -335,10 +366,6 @@ This tool is free and always will be. For teams that need the full governance st
 ---
 
 <p align="center">
-  Built by <a href="https://promptandbuild.de">Prompt & Build</a>.<br>
-  Used in production to orchestrate knowledge graphs across 7 repositories and 15+ applications.
-</p>
-
-<p align="center">
+  Used in production to orchestrate knowledge graphs across 5 repositories and 15+ applications.<br>
   If Graphify Toolkit helps you understand your codebase, consider giving it a <a href="https://github.com/FvdHMBAI/graphify-toolkit">star</a>. It helps others find it.
 </p>
