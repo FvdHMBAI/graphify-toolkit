@@ -328,3 +328,7 @@ graphify-build.sh /path/to/project  # uses graphify if available, falls back to 
   Built by <a href="https://promptandbuild.de">Prompt & Build</a>.<br>
   Used in production to orchestrate knowledge graphs across 7 repositories and 15+ applications.
 </p>
+
+<p align="center">
+  If Graphify Toolkit helps you understand your codebase, consider giving it a <a href="https://github.com/FvdHMBAI/graphify-toolkit">star</a>. It helps others find it.
+</p>
